@@ -33,10 +33,20 @@ dependencies {
 	runtimeOnly 'org.postgresql:postgresql'
 	annotationProcessor 'org.projectlombok:lombok'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	// Kafka Test용 (EmbeddedKafka)
 	testImplementation 'org.springframework.kafka:spring-kafka-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	// 비동기 테스트 대기용 (Awaitility)
+    testImplementation 'org.awaitility:awaitility'
 }
 
 tasks.named('test') {
-	useJUnitPlatform()
+    useJUnitPlatform()
+
+    testLogging {
+        // 테스트 통과, 실패, 스킵 여부와 표준 출력(System.out)을 모두 보여줌
+        events "passed", "skipped", "failed", "standardOut", "standardError"
+        showStandardStreams = true
+        exceptionFormat = "full"
+    }
 }

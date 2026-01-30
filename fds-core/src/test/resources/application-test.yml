@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/fds_db
+    username: fds_user
+    password: fds_password
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+    defer-datasource-initialization: true
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: test-group
+      # 👇 [중요] latest -> earliest 로 변경!
+      # 컨슈머가 늦게 떠도 큐에 쌓인 메시지를 처음부터 다 읽어옵니다.
+      auto-offset-reset: earliest 
+
+  sql:
+    init:
+      mode: always
