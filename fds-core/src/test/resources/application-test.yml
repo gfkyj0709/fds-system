@@ -25,3 +25,8 @@ spring:
   sql:
     init:
       mode: always
+      
+  logging:
+    level:
+      com.fds.core: DEBUG  # 우리 패키지의 로그를 상세히 보겠다
+      org.springframework.kafka: INFO
