@@ -9,5 +9,7 @@ import java.util.List;
 @Repository
 public interface RuleRepository extends JpaRepository<RuleEntity, String> {
     // 활성화된 룰만 조회
-    List<RuleEntity> findAllByIsActiveTrue();
+    // List<RuleEntity> findAllByIsActiveTrue();
+
+    List<RuleEntity> findByIsActiveTrueOrderByPriorityAsc();
 }

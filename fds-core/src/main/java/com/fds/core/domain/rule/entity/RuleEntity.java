@@ -2,6 +2,7 @@ package com.fds.core.domain.rule.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import java.util.List;
 
 @Entity
 @Table(name = "fds_rule")
@@ -12,13 +13,12 @@ import lombok.*;
 public class RuleEntity {
 
     @Id
-    @Column(name = "rule_code")
-    private String ruleCode;
+    @Column(name = "rule_id")
+    private String ruleId;
 
     @Column(nullable = false)
     private String ruleName;
 
-    // 👇 [추가] 룰에 대한 친절한 설명 (예: "고액이면서 해외거래인 경우 차단")
     @Column(columnDefinition = "TEXT")
     private String description; 
 
@@ -30,4 +30,8 @@ public class RuleEntity {
 
     @Column(nullable = false)
     private int priority;
+
+    @Setter 
+    @Transient
+    private List<String> postfixExpression; 
 }

@@ -3,19 +3,27 @@ package com.fds.core.domain.rule.entity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
 
 @Entity
 @Table(name = "fds_fact")
-@Inheritance(strategy = InheritanceType.JOINED) // 핵심: 조인 전략 사용
-@DiscriminatorColumn(name = "fact_type") // 구분 컬럼 (SQL, PAYLOAD)
+@Inheritance(strategy = InheritanceType.JOINED)
+@DiscriminatorColumn(name = "dtype")
 @Getter
+@SuperBuilder
 @NoArgsConstructor
 public abstract class Fact {
 
     @Id
-    @Column(name = "fact_code")
-    private String factCode; // 예: F.0001
+    @Column(name = "fact_id")
+    private String factId;
 
-    @Column(name = "fact_name")
-    private String factName; // 관리용 이름
+    @Column(nullable = false)
+    private String factName;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Column(name = "dtype", insertable = false, updatable = false)
+    private String factType;
 }
