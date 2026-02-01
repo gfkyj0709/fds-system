@@ -1,14 +1,15 @@
 package com.fds.core.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fds.core.domain.rule.service.RuleManager; // 👈 import 확인
 import com.fds.core.domain.transaction.entity.TransactionEntity;
 import com.fds.core.domain.transaction.service.FdsService;
+import com.fds.core.domain.rule.service.RuleManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.util.Map;
 
 @Slf4j
 @RestController
@@ -17,45 +18,36 @@ import org.springframework.web.bind.annotation.*;
 public class TransactionController {
 
     private final FdsService fdsService;
-    private final KafkaTemplate<String, String> kafkaTemplate;
-    private final ObjectMapper objectMapper;
-    private final RuleManager ruleManager; // 👈 룰 매니저 주입
+    private final RuleManager ruleManager;
 
-    // ✅ 1. 룰 강제 새로고침 API (이걸 호출해야 룰이 로드됩니다)
-    @GetMapping("/refresh")
-    public String refreshRules() {
-        log.info("📢 사용자 요청에 의해 룰을 다시 로드합니다.");
-        ruleManager.refreshRules(); 
-        
-        int count = ruleManager.getActiveRules().size();
-        return "✅ 룰 새로고침 완료! 현재 적용된 룰 개수: " + count + "개";
-    }
-
-    // 2. 결제 요청 API
     @PostMapping("/auth")
-    public ResponseEntity<AuthResponse> authenticate(@RequestBody TransactionEntity tx) {
-        
-        // 트랙 B (비동기)
-        sendToPipeline(tx);
+    public ResponseEntity<String> authorizeTransaction(@RequestBody Map<String, Object> request) {
+        log.info("💳 결제 요청 수신: {}", request);
 
-        // 트랙 A (동기 판단)
-        boolean isBlocked = fdsService.evaluateTransaction(tx);
+        // Map -> Entity 변환
+        TransactionEntity tx = TransactionEntity.builder()
+                .userId((String) request.get("userId"))
+                .amount(new BigDecimal(String.valueOf(request.get("amount"))))
+                .country((String) request.get("country"))
+                .merchantName((String) request.get("merchantName"))
+                .build();
 
-        AuthResponse response = isBlocked 
-                ? new AuthResponse("DENY", "🚨 이상 거래가 감지되었습니다.") 
-                : new AuthResponse("ALLOW", "✅ 정상 승인");
+        // 👇 2. 여기가 수정되었습니다! (evaluateTransaction -> processTransaction)
+        String result = fdsService.processTransaction(tx);
 
-        return ResponseEntity.ok(response);
-    }
-
-    private void sendToPipeline(TransactionEntity tx) {
-        try {
-            String json = objectMapper.writeValueAsString(tx);
-            kafkaTemplate.send("fds.ingest.raw", json);
-        } catch (Exception e) {
-            log.error("Kafka Error: {}", e.getMessage());
+        if ("DENY".equals(result)) {
+            log.warn("⛔ 거래 차단됨: {}", tx.getUserId());
+            return ResponseEntity.ok("BLOCKED");
         }
+
+        return ResponseEntity.ok("ALLOWED");
     }
 
-    public record AuthResponse(String status, String message) {}
+    @PostMapping("/rules/reload")
+    public ResponseEntity<String> reloadRules() {
+        log.info("📢 사용자 요청에 의해 룰을 다시 로드합니다.");
+        ruleManager.refreshRules();
+        int count = ruleManager.getActiveRules().size();
+        return ResponseEntity.ok("Rules Reloaded! Active Rules: " + count);
+    }
 }

@@ -1,53 +1,66 @@
-package com.fds.core.domain.rule.infrastructure;
+package com.fds.core.domain.rule.util;
 
 import org.springframework.stereotype.Component;
-
 import java.util.*;
 
 @Component
 public class PostfixConverter {
 
-    // 연산자 우선순위
-    private static final Map<String, Integer> PRIORITY = Map.of(
-            "&&", 1,
-            "||", 1,
-            "(", 0
-    );
+    // 연산자 우선순위 정의 (높을수록 먼저 계산)
+    private static final Map<String, Integer> precedence = new HashMap<>();
 
-    public List<String> convertToPostfix(String infix) {
-        List<String> postfix = new ArrayList<>();
-        Deque<String> stack = new ArrayDeque<>();
+    static {
+        precedence.put("||", 1);
+        precedence.put("&&", 2);
+        precedence.put("==", 3); precedence.put("!=", 3);
+        precedence.put("<", 4);  precedence.put(">", 4);
+        precedence.put("<=", 4); precedence.put(">=", 4);
+        precedence.put("+", 5);  precedence.put("-", 5);
+        precedence.put("*", 6);  precedence.put("/", 6);
+    }
 
-        // 공백 기준으로 토큰 분리 (예: "#F.0001 && #F.0002")
-        String[] tokens = infix.split("\\s+");
+    /**
+     * 중위 표기식 -> 후위 표기식 변환
+     * 예: "A >= B" -> ["A", "B", ">="]
+     */
+    public List<String> convertToPostfix(String infixExpression) {
+        List<String> output = new ArrayList<>();
+        Stack<String> stack = new Stack<>();
+
+        // 공백 기준으로 쪼갭니다 (주의: DB에 넣을 때 띄어쓰기 필수!)
+        String[] tokens = infixExpression.trim().split("\\s+");
 
         for (String token : tokens) {
-            if (isOperator(token)) {
-                while (!stack.isEmpty() && PRIORITY.getOrDefault(stack.peek(), 0) >= PRIORITY.get(token)) {
-                    postfix.add(stack.pop());
+            // 1. 연산자인 경우
+            if (precedence.containsKey(token)) {
+                while (!stack.isEmpty() && !stack.peek().equals("(") &&
+                        precedence.getOrDefault(stack.peek(), 0) >= precedence.get(token)) {
+                    output.add(stack.pop());
                 }
                 stack.push(token);
-            } else if ("(".equals(token)) {
+            }
+            // 2. 괄호 시작
+            else if (token.equals("(")) {
                 stack.push(token);
-            } else if (")".equals(token)) {
-                while (!stack.isEmpty() && !"(".equals(stack.peek())) {
-                    postfix.add(stack.pop());
+            }
+            // 3. 괄호 끝
+            else if (token.equals(")")) {
+                while (!stack.isEmpty() && !stack.peek().equals("(")) {
+                    output.add(stack.pop());
                 }
                 stack.pop(); // '(' 제거
-            } else {
-                // 피연산자 (Fact ID)
-                postfix.add(token);
+            }
+            // 4. 피연산자 (팩트ID, 숫자, 문자열 등)
+            else {
+                output.add(token);
             }
         }
 
+        // 스택에 남은 연산자 모두 배출
         while (!stack.isEmpty()) {
-            postfix.add(stack.pop());
+            output.add(stack.pop());
         }
 
-        return postfix;
-    }
-
-    private boolean isOperator(String token) {
-        return "&&".equals(token) || "||".equals(token);
+        return output;
     }
 }

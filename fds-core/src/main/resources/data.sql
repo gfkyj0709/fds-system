@@ -1,21 +1,31 @@
--- 1. 기존 데이터 초기화 (충돌 방지)
+-- 0. 기존 데이터 초기화 (충돌 방지)
 DELETE FROM fds_rule;
 DELETE FROM fds_fact_payload;
 DELETE FROM fds_fact_sql;
 DELETE FROM fds_fact;
 
--- 2. 팩트(Fact) 정의
--- ID 변경: #F.0001 (점(.)과 샵(#) 포함)
-INSERT INTO fds_fact (fact_id, fact_name, description, dtype) 
-VALUES ('#F.0001', '고액금액체크', '거래 금액이 100만원 이상인지 확인', 'PAYLOAD');
+-- 1. 팩트 정의 (ID: #F.xxxx)
+INSERT INTO fds_fact (fact_id, fact_name, description, dtype, is_active) 
+VALUES ('#F.0001', '고액금액체크', '거래 금액 체크', 'PAYLOAD', true);
 
--- 3. 팩트 상세(Payload) 정의
--- ID 매핑: #F.0001
 INSERT INTO fds_fact_payload (fact_id, condition_script)
-VALUES ('#F.0001', 'amount >= 1000000');
+VALUES ('#F.0001', 'amount');
 
--- 4. 룰(Rule) 정의
--- ID 변경: #R.0001
--- expression 변경: F1001 -> #F.0001 (위에서 정의한 팩트 ID와 일치해야 함)
+-- -- Redis 팩트 추가
+-- INSERT INTO fds_fact (fact_id, fact_name, description, dtype, is_active) 
+-- VALUES ('#F.0002', '최근거래횟수', '1분간 거래 빈도', 'REDIS', true);
+
+-- INSERT INTO fds_fact_payload (fact_id, condition_script)
+-- VALUES ('#F.0002', 'amount');
+
+
+-- 2. 룰 정의 (ID: #R.xxxx)
+-- ⭐ 중요: DB에는 '중위 표기법'으로 넣습니다! (띄어쓰기 필수)
+
+-- 룰 1: 고액금액체크가 1000000 보다 크거나 같으면(>=)
 INSERT INTO fds_rule (rule_id, rule_name, description, expression, is_active, priority)
-VALUES ('#R.0001', '고액결제차단룰', '100만원 이상 결제 시 즉시 차단', '#F.0001', true, 1);
+VALUES ('#R.0001', '고액결제차단룰', '100만원 이상 차단', 'F.0001 >= 1000000', true, 1);
+
+-- -- 룰 2: 최근거래횟수가 5 보다 크거나 같으면(>=)
+-- INSERT INTO fds_rule (rule_id, rule_name, description, expression, is_active, priority)
+-- VALUES ('#R.0002', '속도위반차단룰', '5회 이상 거래 차단', '#F.0002 >= 5', true, 2);

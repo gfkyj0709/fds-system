@@ -9,7 +9,7 @@ spring:
   # ✅ JPA 설정 (테이블 생성 -> data.sql 실행 순서 보장)
   jpa:
     hibernate:
-      ddl-auto: create-drop  # 매번 깔끔하게 지우고 새로 생성 (테스트용)
+      ddl-auto: create-drop # update # create-drop  # 매번 깔끔하게 지우고 새로 생성 (테스트용)
     show-sql: true
     properties:
       hibernate:

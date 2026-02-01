@@ -2,36 +2,45 @@ package com.fds.core.domain.rule.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+
 import java.util.List;
 
 @Entity
-@Table(name = "fds_rule")
 @Getter
+@Setter
 @Builder
+@NoArgsConstructor
 @AllArgsConstructor
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Table(name = "fds_rule")
 public class RuleEntity {
 
     @Id
-    @Column(name = "rule_id")
+    @Column(name = "rule_id", length = 50)
     private String ruleId;
 
-    @Column(nullable = false)
+    @Column(name = "rule_name")
     private String ruleName;
 
-    @Column(columnDefinition = "TEXT")
-    private String description; 
+    private String description;
 
-    @Column(nullable = false, columnDefinition = "TEXT")
-    private String expression; 
+    @Column(name = "expression", columnDefinition = "TEXT")
+    private String expression;
 
-    @Column(nullable = false)
+    @Column(name = "is_active")
     private boolean isActive;
 
-    @Column(nullable = false)
-    private int priority;
+    // 👇 이 필드가 없어서 에러가 났습니다! 꼭 넣어주세요.
+    @Column(name = "priority")
+    private int priority; 
 
-    @Setter 
     @Transient
-    private List<String> postfixExpression; 
+    private List<String> postfixExpression;
+
+    public void setPostfixExpression(List<String> postfixExpression) {
+        this.postfixExpression = postfixExpression;
+    }
+
+    public List<String> getPostfixExpression() {
+        return this.postfixExpression;
+    }
 }

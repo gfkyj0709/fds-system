@@ -2,13 +2,13 @@ package com.fds.core.domain.rule.service;
 
 import com.fds.core.domain.rule.entity.Fact;
 import com.fds.core.domain.rule.entity.RuleEntity;
-import com.fds.core.domain.rule.infrastructure.FactExecutor;
-import com.fds.core.domain.rule.infrastructure.PostfixConverter;
+import com.fds.core.domain.rule.service.executor.FactExecutorRouter;
 import com.fds.core.domain.transaction.entity.TransactionEntity;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -19,88 +19,119 @@ import java.util.List;
 public class RuleEngineService {
 
     private final RuleManager ruleManager;
-    private final FactExecutor factExecutor;
-    private final PostfixConverter postfixConverter;
+    private final FactExecutorRouter factExecutor; // Router가 실행을 담당
 
     /**
      * 룰 하나를 평가하여 차단 여부(True/False)를 반환
      */
     public boolean evaluate(RuleEntity rule, TransactionEntity tx) {
-        // 1. 후위표기식 변환 (최초 1회만 실행 후 캐싱됨)
-        // 예: "#F.0001 && #F.0002" -> ["#F.0001", "#F.0002", "&&"]
+        
+        // 1. 이미 RuleManager에서 변환된 후위표기식을 가져옵니다.
         List<String> postfix = rule.getPostfixExpression();
+        
         if (postfix == null || postfix.isEmpty()) {
-            log.info("⚙️ 룰[{}] 파싱 시작: Expression='{}'", rule.getRuleName(), rule.getExpression());
-            try {
-                postfix = postfixConverter.convertToPostfix(rule.getExpression());
-                rule.setPostfixExpression(postfix);
-            } catch (Exception e) {
-                log.error("❌ 룰 파싱 실패: {}", rule.getRuleName(), e);
-                return false; // 파싱 실패 시 안전하게 통과(False) 처리
-            }
-        }
-
-        // 2. 스택 기반 연산 실행
-        Deque<Boolean> stack = new ArrayDeque<>();
-
-        for (String token : postfix) {
-            if (isOperator(token)) {
-                // 연산자(AND, OR)일 경우 스택에서 결과 두 개를 꺼내 계산
-                if (stack.size() < 2) {
-                    log.error("❌ 수식 오류: 연산자 '{}'에 필요한 피연산자가 부족합니다.", token);
-                    return false;
-                }
-                boolean b2 = stack.pop(); // 스택은 LIFO이므로 순서 주의
-                boolean b1 = stack.pop();
-                boolean result = calculate(token, b1, b2);
-                stack.push(result);
-            } else {
-                // 피연산자(Fact ID)일 경우 -> 팩트 실행
-                Fact fact = ruleManager.getFact(token);
-                
-                if (fact == null) {
-                    // 🚨 가장 의심되는 부분: 여기서 로그가 찍히는지 확인하세요!
-                    log.error("🚨 치명적 오류: 룰에 정의된 팩트 ID[{}]를 RuleManager에서 찾을 수 없습니다. (오타 확인 필요)", token);
-                    return false; // 팩트를 못 찾으면 룰 실행 불가 -> 통과 처리
-                }
-
-                // 팩트 실행 (FactExecutor 위임)
-                boolean result = factExecutor.execute(fact, tx);
-                
-                // 🔍 디버깅용 로그: 각 팩트의 결과가 무엇인지 출력
-                log.info("   👉 팩트검사[{}] ({}) -> 결과: {}", token, fact.getFactName(), result);
-                
-                stack.push(result);
-            }
-        }
-
-        // 3. 최종 결과 반환
-        if (stack.isEmpty()) {
-            log.error("❌ 룰 실행 오류: 스택이 비어있습니다.");
+            log.warn("⚠️ 룰[{}]의 수식이 비어있습니다. (PASS 처리)", rule.getRuleName());
             return false;
         }
 
-        boolean finalResult = stack.pop();
-        if (finalResult) {
-            log.warn("🛑 [BLOCK] 룰[{}]에 의해 차단됨!", rule.getRuleName());
+        // 2. 스택 기반 연산 실행 (Boolean + Number 혼용을 위해 Object 사용)
+        Deque<Object> stack = new ArrayDeque<>();
+
+        try {
+            for (String token : postfix) {
+                if (isOperator(token)) {
+                    // (1) 연산자 처리
+                    if (stack.size() < 2) {
+                        throw new IllegalStateException("연산자 '" + token + "'에 필요한 피연산자가 부족합니다.");
+                    }
+                    Object right = stack.pop(); // 스택은 LIFO (순서 중요!)
+                    Object left = stack.pop();
+                    
+                    Object result = calculate(token, left, right);
+                    stack.push(result);
+                    
+                } else {
+                    // (2) 피연산자 처리 (팩트 ID 또는 상수 숫자)
+                    Object value = resolveValue(token, tx);
+                    stack.push(value);
+                }
+            }
+        } catch (Exception e) {
+            log.error("❌ 룰 실행 중 오류 발생 [Rule: {}]: {}", rule.getRuleName(), e.getMessage());
+            return false; // 오류 시 안전하게 통과
+        }
+
+        // 3. 최종 결과 반환
+        if (stack.isEmpty()) return false;
+        
+        Object finalResult = stack.pop();
+        
+        // 결과가 True면 차단(BLOCK)
+        if (finalResult instanceof Boolean && (Boolean) finalResult) {
+            log.warn("🛑 [BLOCK] 룰[{}] 조건 만족 -> 차단!", rule.getRuleName());
+            return true;
         } else {
             log.debug("✅ [PASS] 룰[{}] 통과", rule.getRuleName());
+            return false;
         }
-
-        return finalResult;
     }
 
-    // 연산자 판별
+    // 토큰이 팩트 ID면 실행하고, 아니면 숫자로 변환
+    private Object resolveValue(String token, TransactionEntity tx) {
+        // 1. 팩트인지 확인 (#F.xxxx)
+        Fact fact = ruleManager.getFact(token);
+        
+        if (fact != null) {
+            // 팩트 실행 (DB 조회 or Redis 조회)
+            Object result = factExecutor.execute(fact, tx);
+            log.debug("🔍 팩트 조회: [{}] -> {}", fact.getFactName(), result);
+            return result;
+        } else {
+            // 2. 팩트가 아니면 상수(숫자)로 취급 (예: "1000000", "5")
+            try {
+                return new BigDecimal(token);
+            } catch (NumberFormatException e) {
+                // 숫자가 아니면 문자열 그대로 반환 (나중에 문자열 비교 기능 확장 대비)
+                return token;
+            }
+        }
+    }
+
     private boolean isOperator(String token) {
-        return "&&".equals(token) || "||".equals(token);
+        return List.of(">=", "<=", ">", "<", "==", "!=", "&&", "||").contains(token);
     }
 
-    // 논리 연산 수행
-    private boolean calculate(String operator, boolean b1, boolean b2) {
-        switch (operator) {
-            case "&&": return b1 && b2; // AND
-            case "||": return b1 || b2; // OR
-            default: throw new IllegalArgumentException("지원하지 않는 연산자: " + operator);
+    // 실제 연산 수행 (BigDecimal 활용)
+    private Object calculate(String op, Object leftObj, Object rightObj) {
+        
+        // 1. 논리 연산 (AND, OR)
+        if ("&&".equals(op) || "||".equals(op)) {
+            boolean l = (Boolean) leftObj;
+            boolean r = (Boolean) rightObj;
+            return "&&".equals(op) ? (l && r) : (l || r);
         }
+
+        // 2. 비교 연산 (숫자 비교) - 안전하게 BigDecimal로 변환하여 계산
+        BigDecimal left = toBigDecimal(leftObj);
+        BigDecimal right = toBigDecimal(rightObj);
+        int compare = left.compareTo(right);
+
+        return switch (op) {
+            case ">=" -> compare >= 0;
+            case "<=" -> compare <= 0;
+            case ">"  -> compare > 0;
+            case "<"  -> compare < 0;
+            case "==" -> compare == 0;
+            case "!=" -> compare != 0;
+            default -> throw new IllegalArgumentException("지원하지 않는 연산자: " + op);
+        };
+    }
+
+    // 숫자 변환 도우미 (Integer, Long, String 등을 BigDecimal로 통일)
+    private BigDecimal toBigDecimal(Object value) {
+        if (value instanceof BigDecimal) return (BigDecimal) value;
+        if (value instanceof Number) return new BigDecimal(value.toString());
+        if (value instanceof String) return new BigDecimal((String) value);
+        throw new IllegalArgumentException("숫자로 변환할 수 없는 값입니다: " + value);
     }
 }
