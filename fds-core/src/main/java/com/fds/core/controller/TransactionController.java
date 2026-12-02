@@ -32,7 +32,7 @@ public class TransactionController {
                 .merchantName((String) request.get("merchantName"))
                 .build();
 
-        // 👇 2. 여기가 수정되었습니다! (evaluateTransaction -> processTransaction)
+        // 룰 평가부터 Kafka 적재까지 진행하고 판정 결과를 받는다.
         String result = fdsService.processTransaction(tx);
 
         if ("DENY".equals(result)) {

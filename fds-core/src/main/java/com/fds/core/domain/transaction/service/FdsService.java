@@ -1,7 +1,7 @@
 package com.fds.core.domain.transaction.service;
 
 import com.fds.core.domain.rule.entity.RuleEntity;
-import com.fds.core.domain.rule.service.RedisService; // 👈 import 확인
+import com.fds.core.domain.rule.service.RedisService;
 import com.fds.core.domain.rule.service.RuleEngineService;
 import com.fds.core.domain.rule.service.RuleManager;
 import com.fds.core.domain.transaction.entity.TransactionEntity;
@@ -20,12 +20,12 @@ public class FdsService {
     private final TransactionProducer producer;
     private final RuleManager ruleManager;
     private final RuleEngineService ruleEngineService;
-    private final RedisService redisService; // 👈 1. 추가됨
+    private final RedisService redisService;
 
     public String processTransaction(TransactionEntity tx) {
         long start = System.currentTimeMillis();
 
-        // 👇 2. Redis 카운트 증가 (이 한 줄이 핵심!)
+        // 최근 1분 거래 횟수를 증가시킨다 (속도 룰의 입력값)
         long count = redisService.incrementTransactionCount(tx.getUserId());
 
         // 룰 가져오기
@@ -44,7 +44,7 @@ public class FdsService {
 
         long duration = System.currentTimeMillis() - start;
         log.info("⚡ [Fast-Track] 판단 완료. 결과: {}, 횟수: {}, 소요시간: {}ms", 
-                isBlocked ? "BLOCK" : "PASS", count, duration); // 로그에도 횟수 추가
+                isBlocked ? "BLOCK" : "PASS", count, duration);
 
         // 차단 안 됐을 때만 Kafka로 전송 (DB 저장용)
         if (!isBlocked) {

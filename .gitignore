@@ -1,0 +1,23 @@
+# Build / IDE
+.gradle/
+build/
+out/
+bin/
+*.class
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.springBeans
+
+# Local infra data (docker-compose volumes)
+infra/data/
+
+# Archives and notebook checkpoints
+*.zip
+.ipynb_checkpoints/
+
+# OS
+.DS_Store

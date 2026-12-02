@@ -18,7 +18,7 @@ spring:
     bootstrap-servers: localhost:9092
     consumer:
       group-id: test-group
-      # 👇 [중요] latest -> earliest 로 변경!
+      # 테스트에서는 처음부터 읽도록 earliest 사용
       # 컨슈머가 늦게 떠도 큐에 쌓인 메시지를 처음부터 다 읽어옵니다.
       auto-offset-reset: earliest 
 

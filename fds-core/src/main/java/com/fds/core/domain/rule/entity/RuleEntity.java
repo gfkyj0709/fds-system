@@ -31,12 +31,12 @@ public class RuleEntity {
     @Column(name = "priority")
     private int priority;
 
-    // 👇 [New] 룰 그룹 연결 (어떤 그룹 소속인가?)
+    // 소속 룰 그룹
     @ManyToOne(fetch = FetchType.EAGER) // 편의상 EAGER (캐싱할 때 데이터 다 가져오기 위해)
     @JoinColumn(name = "group_id")
     private RuleGroup ruleGroup;
 
-    // 👇 [New] 액션 코드 연결 (걸리면 어떻게 할 것인가?)
+    // 룰에 걸렸을 때의 조치 코드
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "action_code")
     private ActionCode actionCode;

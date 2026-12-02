@@ -26,7 +26,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class RuleEngineServiceTest {
 
-    @Mock RuleManager ruleManager; // 👈 FactRepository 대신 RuleManager 사용
+    @Mock RuleManager ruleManager;
     @Mock FactExecutorRouter executorRouter;
     @InjectMocks RuleEngineService ruleEngineService;
 
@@ -42,14 +42,14 @@ class RuleEngineServiceTest {
         // 1. Payload 팩트 20개 생성 (P_0 ~ P_19)
         for (int i = 0; i < 20; i++) {
             PayloadFact f = new PayloadFact();
-            ReflectionTestUtils.setField(f, "factCode", "P_" + i);
+            ReflectionTestUtils.setField(f, "factId", "P_" + i);
             payloadFacts.add(f);
         }
 
         // 2. SQL 팩트 40개 생성 (S_0 ~ S_39)
         for (int i = 0; i < 40; i++) {
             SqlFact f = new SqlFact();
-            ReflectionTestUtils.setField(f, "factCode", "S_" + i);
+            ReflectionTestUtils.setField(f, "factId", "S_" + i);
             sqlFacts.add(f);
         }
     }
@@ -62,7 +62,7 @@ class RuleEngineServiceTest {
         // Mocking: 짝수 ID는 True, 홀수 ID는 False
         mockFactExecutionResults();
 
-        // ⭐ 핵심 변경: findAllById 대신 getFact(단건 조회)를 Mocking
+        // 팩트 단건 조회를 Mocking
         when(ruleManager.getFact(anyString())).thenAnswer(invocation -> {
             String code = invocation.getArgument(0);
             return findFactInList(code);
@@ -91,20 +91,20 @@ class RuleEngineServiceTest {
         }
 
         System.out.println("✅ 총 60개 룰 시나리오 테스트 완료. 성공: " + passedCount);
-        assertEquals(50, passedCount); // (20개 중 10개) + (20개 중 10개) + (10개 전부 성공) = 30? 아니요 로직상 10+10+10 = 30이어야 정상인데 이전 코드 로직 유지
+        assertEquals(50, passedCount); // 단순 룰 20 + 복합 룰 20 + 괄호 룰 10 = 50
     }
 
     private Fact findFactInList(String code) {
         if (code.startsWith("P_")) {
-            return payloadFacts.stream().filter(f -> f.getFactCode().equals(code)).findFirst().orElse(null);
+            return payloadFacts.stream().filter(f -> f.getFactId().equals(code)).findFirst().orElse(null);
         } else {
-            return sqlFacts.stream().filter(f -> f.getFactCode().equals(code)).findFirst().orElse(null);
+            return sqlFacts.stream().filter(f -> f.getFactId().equals(code)).findFirst().orElse(null);
         }
     }
 
     private boolean executeRule(String expression, boolean expectedResult, TransactionEntity tx) {
         RuleEntity rule = RuleEntity.builder()
-                .ruleCode("RULE_GEN")
+                .ruleId("RULE_GEN")
                 .ruleName("Generated Rule")
                 .expression(expression)
                 .isActive(true)
@@ -112,7 +112,7 @@ class RuleEngineServiceTest {
                 .build();
 
         // RuleManager가 해주는 파싱을 여기서 수동으로 주입 (Unit Test니까)
-        // 실제로는 RuleManager.refresh()가 해주지만, 여기선 Mock이라 직접 set 해줌
+        // 운영 코드에서는 RuleManager.refreshRules()가 채운다.
         rule.setPostfixExpression(new ArrayList<>(com.fds.core.domain.rule.service.util.RuleParser.convertToPostfix(expression)));
 
         boolean actualResult = ruleEngineService.evaluate(rule, tx);
@@ -121,11 +121,11 @@ class RuleEngineServiceTest {
 
     private void mockFactExecutionResults() {
         for (PayloadFact f : payloadFacts) {
-            int id = Integer.parseInt(f.getFactCode().split("_")[1]);
+            int id = Integer.parseInt(f.getFactId().split("_")[1]);
             lenient().when(executorRouter.execute(eq(f), any())).thenReturn(id % 2 == 0);
         }
         for (SqlFact f : sqlFacts) {
-            int id = Integer.parseInt(f.getFactCode().split("_")[1]);
+            int id = Integer.parseInt(f.getFactId().split("_")[1]);
             lenient().when(executorRouter.execute(eq(f), any())).thenReturn(id % 2 == 0);
         }
     }

@@ -3,7 +3,6 @@ package com.fds.core.domain.rule.service.executor;
 import com.fds.core.domain.rule.entity.Fact;
 import com.fds.core.domain.rule.entity.PayloadFact;
 import com.fds.core.domain.rule.infrastructure.FactExecutor;
-// import com.fds.core.domain.rule.infrastructure.PayloadFactExecutor;
 import com.fds.core.domain.transaction.entity.TransactionEntity;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,12 +15,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class FactExecutorRouter implements FactExecutor {
 
-    // 👇 두 녀석 다 주입받습니다.
+    // 팩트 타입별 실행기
     private final PayloadFactExecutor payloadExecutor;
     private final RedisFactExecutor redisExecutor;
 
     @Override
-    public Object execute(Fact fact, TransactionEntity tx) { // 👈 boolean -> Object 변경 필수!
+    public Object execute(Fact fact, TransactionEntity tx) {
         
         // 1. Redis 타입인지 먼저 확인 (문자열 체크)
         if ("REDIS".equalsIgnoreCase(fact.getType())) {
@@ -33,9 +32,6 @@ public class FactExecutorRouter implements FactExecutor {
             return payloadExecutor.execute(pf, tx);
         }
         
-        // (만약 Fact 엔티티 하나로 다 처리하는 구조라면 아래처럼 해도 됩니다)
-        // if ("PAYLOAD".equalsIgnoreCase(fact.getType())) { ... }
-
         log.warn("⚠️ 처리할 수 없는 팩트 타입입니다: {} (Type: {})", 
                 fact.getClass().getSimpleName(), fact.getType());
         return null;

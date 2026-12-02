@@ -9,7 +9,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal; // 👈 1. 이 임포트 꼭 추가해주세요!
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Map;
 

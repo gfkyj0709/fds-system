@@ -17,8 +17,8 @@ import lombok.experimental.SuperBuilder;
 public abstract class Fact {
 
     @Id
-    @Column(name = "fact_id", length = 20) // 👈 String으로 변경, 이름 명시
-    private String factId; // (기존 Long id -> String factId)
+    @Column(name = "fact_id", length = 20)
+    private String factId; // 예: #F.0001
 
     @Column(name = "fact_name", unique = true)
     private String factName;

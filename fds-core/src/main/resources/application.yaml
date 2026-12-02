@@ -1,12 +1,12 @@
 spring:
-  # ✅ 데이터베이스 설정
+  # 데이터베이스
   datasource:
     url: jdbc:postgresql://localhost:5432/fds_db
     username: fds_user
     password: fds_password
     driver-class-name: org.postgresql.Driver
 
-  # ✅ JPA 설정 (테이블 생성 -> data.sql 실행 순서 보장)
+  # JPA (테이블 생성 -> data.sql 실행 순서 보장)
   jpa:
     hibernate:
       ddl-auto: create-drop # update # create-drop  # 매번 깔끔하게 지우고 새로 생성 (테스트용)
@@ -14,21 +14,21 @@ spring:
     properties:
       hibernate:
         format_sql: true
-    # 👇 중요: 이 줄이 'jpa' 바로 아래에 딱 붙어있어야 합니다. (들여쓰기 주의)
+    # data.sql이 스키마 생성 이후에 실행되도록 한다
     defer-datasource-initialization: true
 
-  # ✅ SQL 초기화 스크립트 실행 모드
+  # SQL 초기화 스크립트
   sql:
     init:
       mode: always
 
-  # ✅ Redis 설정 (추가됨)
+  # Redis
   data:
     redis:
       host: localhost
       port: 6379
 
-  # ✅ Kafka 설정
+  # Kafka
   kafka:
     bootstrap-servers: localhost:9092
     consumer:
@@ -40,7 +40,7 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
 
-# ✅ Jackson 설정 (유니코드 이스케이프 비활성화)
+  # Jackson (한글·이모지를 \uXXXX 로 이스케이프하지 않음)
   jackson:
     generator:
       # 이 옵션이 false여야 유니코드(\uXXXX) 변환 없이 한글/이모지가 그대로 나옵니다.

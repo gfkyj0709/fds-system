@@ -3,7 +3,6 @@ package com.fds.core.domain.rule.service.executor;
 import com.fds.core.domain.rule.entity.Fact;
 import com.fds.core.domain.rule.entity.PayloadFact;
 import com.fds.core.domain.rule.infrastructure.FactExecutor;
-// import com.fds.core.domain.rule.repository.PayloadFactRepository; // 👈 혹시 Repository 이름이 다르면 맞춰주세요
 import com.fds.core.domain.transaction.entity.TransactionEntity;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,12 +16,10 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class PayloadFactExecutor implements FactExecutor {
 
-    // 만약 Fact 엔티티 안에 conditionScript가 바로 있다면 Repository는 필요 없을 수도 있습니다.
-    // 하지만 구조상 PayloadFact를 따로 조회해야 한다면 유지합니다.
-    // 여기서는 Fact 객체 자체가 PayloadFact로 캐스팅되어 들어온다고 가정하고 작성하겠습니다.
+    // FactExecutorRouter가 PayloadFact 타입을 확인해 전달한다.
 
     @Override
-    public Object execute(Fact fact, TransactionEntity tx) { // 👈 boolean -> Object 변경
+    public Object execute(Fact fact, TransactionEntity tx) {
         try {
             // 1. PayloadFact로 캐스팅 (Router에서 타입을 확인하고 보내줌)
             if (!(fact instanceof PayloadFact)) {

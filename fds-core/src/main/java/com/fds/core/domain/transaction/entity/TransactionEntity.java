@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Getter
-@Setter // 👈 1. 이게 없어서 에러가 났습니다! (추가해주세요)
+@Setter
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor

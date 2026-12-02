@@ -2,8 +2,7 @@ package com.fds.core.domain.rule.service;
 
 import com.fds.core.domain.rule.entity.Fact;
 import com.fds.core.domain.rule.entity.RuleEntity;
-// 👇 여기가 틀렸었습니다! infrastructure -> util 로 변경해주세요.
-import com.fds.core.domain.rule.util.PostfixConverter; 
+import com.fds.core.domain.rule.util.PostfixConverter;
 import com.fds.core.domain.rule.repository.FactRepository;
 import com.fds.core.domain.rule.repository.RuleRepository;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -33,8 +32,8 @@ public class RuleManager {
     private final Map<String, Fact> factCache = new ConcurrentHashMap<>();
 
     /**
-     * ✅ 변경됨: @EventListener 사용
-     * ApplicationReadyEvent: 모든 초기화(data.sql 포함)가 다 끝나고 서버가 뜰 준비가 됐을 때 실행됨
+     * 룰과 팩트를 DB에서 다시 읽어 메모리 캐시를 갱신한다.
+     * ApplicationReadyEvent에 연결되어 있어 data.sql 초기화가 끝난 뒤 처음 한 번 실행된다.
      */
     @EventListener(ApplicationReadyEvent.class)
     @Transactional(readOnly = true)
@@ -48,7 +47,7 @@ public class RuleManager {
         List<Fact> allFacts = factRepository.findAll();
         factCache.clear();
         
-        // 🔹 [New] 이름으로 ID를 찾기 위한 맵 (예: "고액금액체크" -> "#F.0001")
+        // 이름으로 ID를 찾기 위한 맵 (예: "고액금액체크" -> "#F.0001")
         Map<String, String> factNameMap = new HashMap<>();
 
         for (Fact fact : allFacts) {
@@ -109,7 +108,7 @@ public class RuleManager {
     }
 
     /**
-     * 🔹 [New] 수식 문자열에서 팩트 이름을 찾아 ID로 바꿔주는 메소드
+     * 수식 문자열의 팩트 이름을 팩트 ID로 치환한다.
      */
     private String replaceNamesWithIds(String expression, Map<String, String> nameMap) {
         if (expression == null) return "";
